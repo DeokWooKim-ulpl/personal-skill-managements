@@ -3,7 +3,7 @@
 ## 폴더 구조
 - `skills/` : 유지하는 직접 제작 스킬 (원본 백업 + 수정본)
 - `archive/` : 삭제 결정된 스킬의 원본 백업
-- `dist/` : claude.ai 재업로드용 zip
+- `dist/` : claude.ai 재업로드용 zip·.skill
 
 ## 유지 (skills/)
 
@@ -16,6 +16,7 @@
 | md-slot-finisher | 로컬 PDF→md 도구 산출물의 빈 칸 채우기 | 원본 그대로 |
 | matlab-code | MATLAB 그림 서식 규칙 기반 코드 생성 | 원본 그대로 |
 | artifact-board | 마크다운 원고 → claude.ai 연구 대시보드(목차·읽기 칸·문단별 질문·메모 저장·노트 동기화) / 탭 보고판 아티팩트 생성·갱신 | PC 로컬 스킬. PROJECTS.md·.git·캐시 제외, 과제명은 프로젝트A·B·C로 익명화해 업로드 |
+| pc-handoff | 한 작업의 대화(요약 기록·전문·jsonl 원본)와 관련 파일을 폴더 하나(묶음)에 모아 PC 사이를 오가며 이어 가기: 묶기 / 갱신 / 이어받기 / 되가져오기. 저장 경로는 쓸 때마다 사용자에게 물음 | 신규 (2026-12-13). `scripts/handoff.py` 포함, 배포본 `dist/pc-handoff.skill` |
 
 ## 삭제 (archive/)
 

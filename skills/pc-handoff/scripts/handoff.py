@@ -39,7 +39,7 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-TOOL_VERSION = 2            # 도구를 고치면 올림. 묶음 안 사본이 옛 판이면 새 판으로 바꿔 줌
+TOOL_VERSION = 3            # 도구를 고치면 올림. 묶음 안 사본이 옛 판이면 새 판으로 바꿔 줌
 META = "_이어받기"          # 묶음 안에서 기록·도구를 두는 폴더
 WORK = "작업물"             # 모아 온 관련 파일을 두는 폴더
 HANDOFF = "00_이어받기.md"  # 지금 상태 한 장
@@ -199,8 +199,8 @@ CLAUDE_MD = """# 이 폴더는 PC 사이를 오가는 작업 묶음임 (pc-hando
    `python _이어받기/도구/handoff.py pc . --alias <이름>` 으로 등록함.
 3. `00_이어받기.md` 의 "다음에 할 일"과 "이 PC 에서 먼저 확인할 것"부터 시작함.
 4. 답을 마칠 때마다 `_이어받기/대화기록/YYYY-MM-DD.md` 에 한 토막을 덧붙임 (형식은 그 폴더의 README).
-5. 멈추기 전에 `00_이어받기.md` 를 통째로 새로 쓰고,
-   `python _이어받기/도구/handoff.py export . <세션>` 으로 대화 원본을 넣은 뒤 `check .` 를 돌림.
+5. 멈추기 전에: `python _이어받기/도구/handoff.py export . <세션>` 으로 대화 원본을 넣고,
+   `00_이어받기.md` 를 통째로 새로 쓰고, 대화기록 토막을 덧붙인 뒤 `status .` 와 `check .` 를 돌림.
 6. 사용자가 따로 시키지 않으면 이 폴더 밖에는 쓰지 않음. 지우기·덮어쓰기는 먼저 물음.
 7. 글 파일은 파일 쓰기 도구나 Python 으로 씀. PowerShell 문자열·echo 로 한글 파일을 쓰지 않음.
 """

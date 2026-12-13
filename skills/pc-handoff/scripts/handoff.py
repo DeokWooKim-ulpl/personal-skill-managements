@@ -4,10 +4,10 @@
 
 쓰는 법 (표준 라이브러리만 씀, Python 3.8 이상):
 
-    python handoff.py init     <묶음> --name "작업 이름" [--inplace]
+    python handoff.py init     <묶음> --name "작업 이름" [--alias PC이름] [--inplace]
     python handoff.py pc       <묶음> [--alias 별명] [--note "메모"]
     python handoff.py sessions [--cwd 작업폴더] [--days 14]
-    python handoff.py touched  <세션> [<세션> ...] [--root 작업폴더] [--out 목록.txt]
+    python handoff.py touched  <세션> [<세션> ...] [--root 작업폴더] [--out 목록.txt] [--with-read]
     python handoff.py export   <묶음> <세션> [<세션> ...] [--with-results]
     python handoff.py collect  <묶음> --root 작업폴더 [--from-list 목록.txt] [경로 ...]
     python handoff.py status   <묶음>
@@ -39,6 +39,7 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
+TOOL_VERSION = 2            # 도구를 고치면 올림. 묶음 안 사본이 옛 판이면 새 판으로 바꿔 줌
 META = "_이어받기"          # 묶음 안에서 기록·도구를 두는 폴더
 WORK = "작업물"             # 모아 온 관련 파일을 두는 폴더
 HANDOFF = "00_이어받기.md"  # 지금 상태 한 장
@@ -128,7 +129,30 @@ def need_bundle(bundle):
     bundle = os.path.abspath(os.path.expanduser(bundle))
     if not os.path.isfile(os.path.join(meta_dir(bundle), MANIFEST)):
         die(f"묶음이 아님: {bundle}\n   ({META}/{MANIFEST} 이 없음. 처음이면 init 부터 함)")
+    refresh_tool(bundle)
     return bundle
+
+
+def refresh_tool(bundle):
+    """묶음 안의 도구 사본이 지금 돌고 있는 도구보다 옛 판이면 새 판으로 바꿈."""
+    me = os.path.abspath(__file__)
+    copy = os.path.join(meta_dir(bundle), "도구", "handoff.py")
+    if norm(me) == norm(copy):
+        return
+    old = -1
+    try:
+        if os.path.isfile(copy):
+            with open(copy, encoding="utf-8", errors="replace") as f:
+                m = re.search(r"^TOOL_VERSION\s*=\s*(\d+)", f.read(), re.M)
+            old = int(m.group(1)) if m else 0
+        if old < TOOL_VERSION:
+            os.makedirs(os.path.dirname(copy), exist_ok=True)
+            shutil.copy2(me, copy)
+            print(f"알림: 묶음 안 도구 사본을 새 판({TOOL_VERSION})으로 바꿈")
+        elif old > TOOL_VERSION:
+            print(f"알림: 묶음 안 도구 사본이 더 새 판임({old} > {TOOL_VERSION}). 묶음 안의 {META}/도구/handoff.py 를 쓰는 것이 좋음")
+    except OSError:
+        pass
 
 
 def load_manifest(bundle):
@@ -257,13 +281,16 @@ def cmd_init(a):
         os.makedirs(os.path.join(bundle, WORK), exist_ok=True)
     man = {"version": 1, "name": a.name, "mode": "inplace" if a.inplace else "collect",
            "created": stamp(), "roots": {}, "files": {}, "skipped": []}
-    write_json(os.path.join(md, PCS), {})
+    pcs = {}
+    if a.alias:
+        pcs[host()] = {"alias": a.alias, "first_seen": stamp()}
+    write_json(os.path.join(md, PCS), pcs)
     write_text(os.path.join(md, "대화기록", "README.md"), LOG_README)
     # 도구 사본: 스킬이 없는 PC 에서도 쓸 수 있게
     shutil.copy2(os.path.abspath(__file__), os.path.join(md, "도구", "handoff.py"))
     hp = os.path.join(bundle, HANDOFF)
     if not os.path.exists(hp):
-        write_text(hp, HANDOFF_MD.format(name=a.name, when=stamp(), pc=host()))
+        write_text(hp, HANDOFF_MD.format(name=a.name, when=stamp(), pc=a.alias or host()))
     else:
         print(f"알림: {HANDOFF} 가 이미 있어 그대로 둠")
     cp = os.path.join(bundle, "CLAUDE.md")
@@ -275,7 +302,9 @@ def cmd_init(a):
         print(f"알림: CLAUDE.md 가 이미 있어 건드리지 않음. 넣을 내용은 {add} 에 둠 (사용자에게 묻고 덧붙일 것)")
     save_manifest(bundle, man)
     print(f"묶음을 만듦: {bundle}  (방식: {'제자리' if a.inplace else '모으기'})")
-    print("다음: pc 로 이 PC 를 등록 → export 로 대화 넣기" + ("" if a.inplace else " → collect 로 파일 모으기"))
+    a.note = None
+    cmd_pc(a)   # 이 PC 를 바로 등록함
+    print("다음: export 로 대화 넣기" + ("" if a.inplace else " → collect 로 파일 모으기"))
 
 
 def cmd_pc(a):
@@ -487,9 +516,13 @@ def cmd_touched(a):
     show("대화에서 읽기만 한 파일", read)
     print("\n주의: 셸 명령(Bash·PowerShell)이나 다른 프로그램이 만든 파일은 여기 잡히지 않음. 결과 폴더는 직접 확인할 것.")
     if a.out:
-        keep = [fp for fp in sorted(written) if os.path.isfile(fp)]
+        pool = sorted(set(written) | set(read)) if a.with_read else sorted(written)
+        keep = [fp for fp in pool if os.path.isfile(fp)]
         write_text(a.out, "\n".join(keep) + ("\n" if keep else ""))
-        print(f"만들거나 고친 파일 중 지금 있는 {len(keep)}개를 {a.out} 에 적음 (collect --from-list 에 씀)")
+        what = "만들거나 고치거나 읽은" if a.with_read else "만들거나 고친"
+        print(f"{what} 파일 중 지금 있는 {len(keep)}개를 {a.out} 에 적음 (collect --from-list 에 씀)")
+        if not a.with_read and read:
+            print(f"읽기만 한 파일 {len(read)}개는 목록에 넣지 않음. 실행에 필요한 것이면 collect 에 직접 적거나 --with-read 를 붙임")
 
 
 # ---------------------------------------------------------------- 대화 내보내기
@@ -926,6 +959,7 @@ def main():
 
     p = sub.add_parser("init", help="묶음 폴더를 처음 만듦")
     p.add_argument("bundle"); p.add_argument("--name", required=True)
+    p.add_argument("--alias", help="이 PC 를 부르는 이름 (예: 연구실PC)")
     p.add_argument("--inplace", action="store_true", help="지금 작업 폴더를 그대로 묶음으로 씀")
     p.set_defaults(fn=cmd_init)
 
@@ -940,6 +974,7 @@ def main():
 
     p = sub.add_parser("touched", help="대화에서 만들고 고치고 읽은 파일 목록")
     p.add_argument("sessions", nargs="+"); p.add_argument("--root"); p.add_argument("--out")
+    p.add_argument("--with-read", action="store_true", help="--out 목록에 읽기만 한 파일도 넣음")
     p.set_defaults(fn=cmd_touched)
 
     p = sub.add_parser("export", help="대화 원본과 읽기 좋은 전문을 묶음에 넣음")

@@ -369,8 +369,24 @@ def session_info(path, deep=False):
         if not deep and i > 400 and info["cwd"] and info["first"]:
             break  # 목록만 볼 때는 앞부분만 읽음
     if not deep:
-        info["end"] = dt.datetime.fromtimestamp(os.path.getmtime(path)).astimezone()
+        info["end"] = last_time(path) or info["end"]
     return info
+
+
+def last_time(path):
+    """파일 끝부분만 읽어 마지막 기록의 시각을 찾음 (큰 파일을 다 읽지 않으려고)."""
+    with open(path, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        f.seek(max(0, f.tell() - 262144))
+        tail = f.read().decode("utf-8", errors="replace").splitlines()
+    for line in reversed(tail):
+        try:
+            t = local_time(json.loads(line).get("timestamp") or "")
+        except Exception:
+            continue
+        if t:
+            return t
+    return None
 
 
 def all_sessions():
